@@ -147,7 +147,7 @@ function bumper(t){
  const z=S/760*(1+.025*ease((t-1)/2.4));x.drawImage(lc,cx-500*z,cy-500*z,1000*z,1000*z);
  x.textAlign='center';
  const pop=(d,y,fn)=>{if(t<d)return;const s=back((t-d)/.5);x.save();x.globalAlpha=clamp((t-d)/.25);x.translate(cx,y);x.scale(s,s);fn();x.restore()};
- pop(1.5,cy+S/2+110,()=>{x.fillStyle='#17362a';x.font=serif(68);x.fillText('KKN 117 Bakung',0,0)});
+ pop(1.5,cy+S/2+110,()=>{x.fillStyle='#17362a';x.font=serif(68);x.fillText('KKN-T 117 Perubahan Iklim',0,0)});
  pop(1.8,cy+S/2+168,()=>{x.fillStyle='#56704a';x.font='italic 400 34px Barlow,sans-serif';x.fillText('Kelurahan Bakung, Makassar',0,0)});
 }
 function prog(n){$('pg').value=n;$('pc').textContent=Math.floor(n)+'%'}
