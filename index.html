@@ -22,6 +22,7 @@ canvas{max-width:100%;max-height:92vh;background:#000;align-self:flex-start}p{li
 <button id="play">Putar pratinjau</button><button id="exp">Buat video</button>
 <div id="ld" hidden><progress id="pg" max="100" value="0" aria-label="Kemajuan"></progress><b id="pc">0%</b></div><p id="st" role="status">Pilih video kegiatan dulu. Untuk membuat video, pakai Chrome atau Edge terbaru.</p><p id="dl"></p></main>
 <canvas id="cv" width="1080" height="1920"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),cv=$('cv'),x=cv.getContext('2d'),v=document.createElement('video');
 v.playsInline=true;v.preload='auto';
@@ -39,11 +40,14 @@ function size(){const h=$('fmt').value==='h';cv.width=h?1920:1080;cv.height=h?10
 $('fmt').onchange=size;
 function reveal(t,d,fn){const k=ease((t-d)/.8);x.save();x.globalAlpha*=k;x.translate(0,(1-k)*26);fn();x.restore()}
 const leafImg=(()=>{const c=document.createElement('canvas');c.width=420;c.height=220;const g=c.getContext('2d'),gr=g.createLinearGradient(40,60,380,170);gr.addColorStop(0,'#b4d61c');gr.addColorStop(1,'#3f7d0c');g.fillStyle=gr;g.beginPath();g.moveTo(30,110);g.bezierCurveTo(120,5,280,30,395,115);g.bezierCurveTo(280,190,130,200,30,110);g.fill();g.strokeStyle='#d4ee6a';g.lineWidth=3;g.beginPath();g.moveTo(30,110);g.quadraticCurveTo(210,95,395,115);for(let i=0;i<5;i++){const px=90+i*55;g.moveTo(px,105);g.quadraticCurveTo(px+30,85,px+55,60);g.moveTo(px,105);g.quadraticCurveTo(px+30,125,px+55,155)}g.stroke();return c})();
-function leaf(px,py,w,a,blur){x.save();x.translate(px,py);x.rotate(a);x.filter='blur('+blur+'px)';x.drawImage(leafImg,-w/2,-w*.26,w,w*.52);x.restore()}
+const cache={};function soft(b){if(!cache[b]){const c=document.createElement('canvas');c.width=504;c.height=304;const g=c.getContext('2d');g.filter='blur('+b+'px)';g.drawImage(leafImg,42,42);cache[b]=c}return cache[b]}
+function leaf(px,py,w,a,blur){x.save();x.translate(px,py);x.rotate(a);x.drawImage(soft(blur),-w*.6,-w*.36,w*1.2,w*.72);x.restore()}
 const script=px=>px+"px '"+(own||$('sf').value)+"'",serif=px=>"600 "+px+"px 'Bodoni Moda',serif";
-function wordW(w,px){x.font=script(px*1.75);const a=x.measureText(w[0]).width;x.font=serif(px);return a+x.measureText(w.slice(1)).width+px*.08}
+const acr=w=>w.length>1&&w===w.toUpperCase();
+function wordW(w,px){if(acr(w)){x.font=serif(px);return x.measureText(w).width}x.font=script(px*1.75);const a=x.measureText(w[0]).width;x.font=serif(px);return a+x.measureText(w.slice(1)).width+px*.08}
 // huruf awal "ditulis" dari kiri, sisa huruf menyusul satu per satu
 function word(w,px,X,Y,t,d){
+ if(acr(w)){reveal(t,d,()=>{x.textAlign='left';x.font=serif(px);x.fillStyle=ink;x.fillText(w,X,Y)});return}
  x.save();x.textAlign='left';x.font=script(px*1.75);const a=x.measureText(w[0]).width;
  x.beginPath();x.rect(X-px,Y-px*2,(a+px*1.5)*ease((t-d)/1.1),px*2.8);x.clip();x.fillStyle=ink;x.fillText(w[0],X,Y);x.restore();
  x.save();x.textAlign='left';x.font=serif(px);x.fillStyle=ink;let cx=X+a+px*.08;const base=x.globalAlpha;
@@ -56,7 +60,7 @@ function social(cx,y){
  x.fillText(a,X+64,y+40);X+=64+wa+46;
  x.lineWidth=5;x.beginPath();x.arc(X+11,y+38,9,0,4.71);x.stroke();x.beginPath();x.moveTo(X+20,y+38);x.lineTo(X+20,y+13);x.quadraticCurveTo(X+22,y+24,X+35,y+25);x.stroke();
  x.fillText(b,X+44,y+40);x.restore()}
-let ink='#fff';
+let ink='#fff',clock=null;
 function report(t){
  const W=cv.width,H=cv.height,h=W>H,top=h?130:150,bot=h?290:460,lt=$('tm').value==='l';
  ink=lt?'#17362a':'#fff';const acc=lt?'#4d6b0f':'#f5cc0a';
@@ -64,7 +68,7 @@ function report(t){
  const bw=W-70,bh=H-top-bot,vw=v.videoWidth||(h?16:9),vh=v.videoHeight||(h?9:16),s=Math.min(bw/vw,bh/vh),dw=vw*s,dh=vh*s,dx=(W-dw)/2,dy=top+(bh-dh)/2;
  // daun digambar lebih dulu, video selalu berada di atasnya
  if(wm.width){const z=Math.max(W/wm.width,H/wm.height)*(1.02+.015*Math.sin(t*.5));x.save();x.globalAlpha=Math.min(1,(lt?.14:.17)*255/WA);x.drawImage(wm,(W-wm.width*z)/2,(H-wm.height*z)/2,wm.width*z,wm.height*z);x.restore()}
- const T=performance.now()/1000,sw=(p,q)=>Math.sin(T*p+q);
+ const T=clock??performance.now()/1000,sw=(p,q)=>Math.sin(T*p+q);
  leaf(30+sw(.9,0)*40,(h?170:270)+sw(1.3,1)*30,310,.7+sw(1.1,2)*.25,6);
  leaf(W-30+sw(.7,3)*35,H*.3+sw(1,0)*60,260,-2.2+sw(.9,1)*.3,4);
  leaf(W-20+sw(.6,1)*40,H-90+sw(.8,2)*35,450,-.55+sw(.7,0)*.18,11);
@@ -79,8 +83,8 @@ function report(t){
  const lines=h?[words]:[words.slice(0,cut),words.slice(cut)].filter(l=>l.length);
  const lw=(l,p)=>l.reduce((n,w)=>n+wordW(w,p)+p*.3,0),maxW=h?W*.6:W-200;
  let px=h?86:108;while(px>30&&lines.some(l=>lw(l,px)>maxW))px-=2;
- const y0=H-bot+(h?120:150);
- lines.forEach((l,i)=>{let X=h?70:70+i*110;l.forEach((w,j)=>{word(w,px,X,y0+i*115,t,.3+i*.5+j*.35);X+=wordW(w,px)+px*.3})});
+ const y0=H-bot+(h?120:130);
+ lines.forEach((l,i)=>{let X=h?70:70+i*110;l.forEach((w,j)=>{word(w,px,X,y0+i*140,t,.3+i*.5+j*.35);X+=wordW(w,px)+px*.3})});
  x.textAlign='left';
  const my=h?H-bot+195:H-bot+(lines.length>1?340:230);
  reveal(t,1.3,()=>{x.fillStyle=ink;let p=37;do{x.font='italic 400 '+p--+'px Barlow,sans-serif'}while(p>18&&x.measureText($('ket').value).width>(h?W*.58:W-140));x.fillText($('ket').value,70,my)});
@@ -99,6 +103,7 @@ function bumper(t){
 function prog(n){$('pg').value=n;$('pc').textContent=Math.floor(n)+'%'}
 function frame(now){
  requestAnimationFrame(frame);
+ if(mode==='render')return;
  if(mode!=='idle'){const d=v.duration||1,e=$('bump').checked?BD+.35:0;prog(Math.min(99,100*(mode==='video'?v.currentTime:d+(now-t0)/1000)/(d+e)))}
  if(mode==='idle'){report(9);return}
  if(mode==='video'){report(v.currentTime);if(v.ended){if($('bump').checked){mode='bumper';t0=now}else finish()}return}
@@ -107,27 +112,53 @@ function frame(now){
  if(t>BD+.35)finish();
 }
 function audio(){if(ac)return ac.resume();ac=new AudioContext();const s=ac.createMediaElementSource(v);dest=ac.createMediaStreamDestination();s.connect(dest);s.connect(ac.destination);return ac.resume()}
-async function start(save){
+async function start(){
  if(!v.src)return say('Pilih video kegiatan dulu.');
- stop();await audio();await fonts();
- prog(0);$('ld').hidden=false;v.currentTime=0;await v.play();
- if(save){
-  const type=['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1.64002a,mp4a.40.2','video/mp4;codecs=avc1.4d002a,mp4a.40.2','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
-  if(!type){v.pause();return say('Browser ini belum bisa merekam. Pakai Chrome atau Edge terbaru.')}
-  const stream=cv.captureStream(30);dest.stream.getAudioTracks().forEach(a=>stream.addTrack(a));
-  const parts=[];rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:30e6,audioBitsPerSecond:256000});
-  rec.ondataavailable=e=>parts.push(e.data);
-  rec.onstop=()=>{if(rec&&rec.cancel)return;const ext=type.includes('mp4')?'mp4':'webm',a=document.createElement('a');a.href=URL.createObjectURL(new Blob(parts,{type}));a.download='live-report-bakung.'+ext;a.textContent='Unduh video ('+ext.toUpperCase()+')';a.style.color='#f5cc0a';$('dl').replaceChildren(a);say('Selesai.')};
-  rec.start(1000);say('Sedang merekam. Biarkan tab ini tetap terbuka di depan sampai selesai.');
-  lock(true);
- }else say('Memutar pratinjau.');
- mode='video';
+ stop();await audio();await fonts();prog(0);$('ld').hidden=false;v.currentTime=0;await v.play();say('Memutar pratinjau.');mode='video';
 }
-function lock(b){['vf','fmt','exp','play','ff','sf','tm'].forEach(i=>$(i).disabled=b)}
-function finish(){mode='idle';prog(100);lock(false);if(rec&&rec.state!=='inactive')rec.stop();else say('Pratinjau selesai.')}
+const wait=()=>new Promise(r=>setTimeout(r,4));
+const seek=t=>new Promise(r=>{if(Math.abs(v.currentTime-t)<.001&&!v.seeking)return r();v.onseeked=()=>r();v.currentTime=t});
+async function render(){
+ const file=$('vf').files[0];if(!file)return say('Pilih video kegiatan dulu.');
+ if(!window.VideoEncoder||!window.Mp4Muxer)return say('Tidak bisa membuat MP4. Pakai Chrome atau Edge terbaru dengan internet aktif.');
+ stop();lock(true);mode='render';$('ld').hidden=false;prog(0);
+ try{
+  await fonts();say('Membaca suara…');
+  let pcm=null;try{const c=new AudioContext({sampleRate:48000});pcm=await c.decodeAudioData(await file.arrayBuffer());c.close()}catch(e){}
+  const W=cv.width,H=cv.height,fps=30,dur=v.duration,total=dur+($('bump').checked?BD+.35:0);
+  let fail=null;const err=e=>fail=e;
+  const vc={width:W,height:H,bitrate:12e6,framerate:fps};
+  for(const c of ['avc1.640033','avc1.64002a','avc1.4d002a','avc1.42002a']){if((await VideoEncoder.isConfigSupported({...vc,codec:c})).supported){vc.codec=c;break}}
+  if(!vc.codec)throw new Error('H.264 tidak didukung browser ini');
+  let ac2=null,ch=0;
+  if(pcm&&window.AudioEncoder){ch=Math.min(2,pcm.numberOfChannels);for(const [codec,m] of [['mp4a.40.2','aac'],['opus','opus']]){const cfg={codec,sampleRate:48000,numberOfChannels:ch,bitrate:192000};if((await AudioEncoder.isConfigSupported(cfg)).supported){ac2={cfg,m};break}}}
+  const mux=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:fps},...(ac2&&{audio:{codec:ac2.m,sampleRate:48000,numberOfChannels:ch}}),fastStart:'in-memory'});
+  const ve=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:err});ve.configure(vc);
+  if(ac2){const ae=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:err});ae.configure(ac2.cfg);
+   const len=Math.min(pcm.length,Math.round(dur*48000));
+   for(let i=0;i<len;i+=4800){const n=Math.min(4800,len-i),d=new Float32Array(n*ch);for(let k=0;k<ch;k++)d.set(pcm.getChannelData(k).subarray(i,i+n),k*n);
+    const ad=new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:n,numberOfChannels:ch,timestamp:Math.round(i/48000*1e6),data:d});ae.encode(ad);ad.close()}
+   await ae.flush()}
+  say('Membuat video per frame. Biarkan tab ini tetap terbuka.');
+  const N=Math.round(total*fps);
+  for(let i=0;i<N;i++){
+   const t=i/fps;clock=t;
+   if(t<dur){await seek(Math.min(t,dur-.001));report(t)}
+   else{const b=t-dur;if(b<.35){report(dur);x.globalAlpha=clamp(b/.35);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.globalAlpha=1}else bumper(b-.35)}
+   const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});ve.encode(f,{keyFrame:i%60===0});f.close();
+   while(ve.encodeQueueSize>6)await wait();
+   if(fail)throw fail;
+   prog(100*i/N);
+  }
+  await ve.flush();mux.finalize();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([mux.target.buffer],{type:'video/mp4'}));a.download='live-report-bakung.mp4';a.textContent='Unduh video (MP4)';a.style.color='#f5cc0a';$('dl').replaceChildren(a);prog(100);
+  say('Selesai. Durasi '+total.toFixed(1)+' detik.'+(ac2?'':' Video ini tanpa suara karena audionya tidak terbaca.'));
+ }catch(e){say('Gagal membuat video: '+e.message)}
+ clock=null;mode='idle';lock(false);v.currentTime=.1;
+}
+function lock(b){['vf','fmt','exp','play','ff','sf','tm','bump'].forEach(i=>$(i).disabled=b)}
+function finish(){mode='idle';prog(100);lock(false);say('Pratinjau selesai.')}
 function stop(){v.pause();mode='idle';$('ld').hidden=true;$('dl').textContent=''}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec&&rec.state==='recording'){rec.cancel=true;rec.stop();v.pause();mode='idle';lock(false);say('Rekaman dibatalkan karena tab ditinggalkan. Klik Buat video lagi.')}});
-$('play').onclick=()=>start(false);$('exp').onclick=()=>start(true);
-if(!(window.MediaRecorder&&MediaRecorder.isTypeSupported('video/mp4')))say('Browser ini hanya bisa membuat WebM. Untuk MP4, perbarui Chrome atau Edge, lalu buka lagi file ini.');
+$('play').onclick=start;$('exp').onclick=render;
 requestAnimationFrame(frame);
 </script></html>
